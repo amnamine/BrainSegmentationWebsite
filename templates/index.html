@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brain Tumor Segmentation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  </head>
+  <body>
+    <div class="bg">
+      <div class="grain"></div>
+      <div class="glow glow-1"></div>
+      <div class="glow glow-2"></div>
+    </div>
+
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <div class="logo">🧠</div>
+          <div class="brand-text">
+            <div class="brand-title">Brain Tumor Segmentation</div>
+            <div class="brand-subtitle">U-Net • TFLite • {{ img_size }}×{{ img_size }}</div>
+          </div>
+        </div>
+
+        <div class="status">
+          {% if model_ok %}
+          <span class="pill pill-ok">Model loaded</span>
+          {% else %}
+          <span class="pill pill-bad">Model error</span>
+          {% endif %}
+          <span class="pill pill-muted">Model: {{ model_path }}</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      {% if not model_ok %}
+      <div class="alert">
+        <div class="alert-title">Model failed to load</div>
+        <div class="alert-body">{{ model_error }}</div>
+        <div class="alert-hint">
+          Make sure <code>unet_brain_tumor.tflite</code> is in the same folder as <code>app.py</code>, or set
+          <code>MODEL_PATH</code>.
+        </div>
+      </div>
+      {% endif %}
+
+      <section class="hero">
+        <div class="hero-left">
+          <h1>Fast, clean segmentation for brain MRI images.</h1>
+          <p>
+            Upload an image, click <b>Predict</b>, and the app will generate a binary tumor mask and a colored overlay.
+            Reset anytime to start a new case.
+          </p>
+          <div class="hero-actions">
+            <button id="btnLoad" class="btn btn-primary" type="button">
+              <span class="btn-ico">📁</span> Load image
+            </button>
+            <button id="btnPredict" class="btn btn-success" type="button" disabled>
+              <span class="btn-ico">✨</span> Predict
+            </button>
+            <button id="btnReset" class="btn btn-danger" type="button" disabled>
+              <span class="btn-ico">🗑️</span> Reset
+            </button>
+          </div>
+
+          <div class="meta">
+            <div class="meta-card">
+              <div class="meta-k">Tip</div>
+              <div class="meta-v">Drag & drop also works.</div>
+            </div>
+            <div class="meta-card">
+              <div class="meta-k">Output</div>
+              <div class="meta-v">Mask + overlay PNG</div>
+            </div>
+            <div class="meta-card">
+              <div class="meta-k">Threshold</div>
+              <div class="meta-v">&gt; 0.5</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-right">
+          <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Upload image dropzone">
+            <input id="fileInput" class="file-input" type="file" accept="image/png,image/jpeg" />
+            <div class="dz-inner">
+              <div class="dz-icon">⬆️</div>
+              <div class="dz-title">Drop MRI image here</div>
+              <div class="dz-subtitle">or click to browse (.png, .jpg)</div>
+            </div>
+          </div>
+
+          <div class="cards">
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title">Original</div>
+                <div id="fileName" class="card-badge">No image</div>
+              </div>
+              <div class="card-body">
+                <div class="img-frame">
+                  <img id="imgOriginal" alt="Original preview" />
+                  <div id="imgPlaceholder" class="img-placeholder">No image loaded</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title">Prediction</div>
+                <div id="predMeta" class="card-badge">Waiting…</div>
+              </div>
+              <div class="card-body">
+                <div class="tabs">
+                  <button class="tab tab-active" data-tab="overlay" type="button">Overlay</button>
+                  <button class="tab" data-tab="mask" type="button">Mask</button>
+                </div>
+                <div class="img-frame">
+                  <img id="imgResult" alt="Segmentation result" />
+                  <div id="resultPlaceholder" class="img-placeholder">Upload then predict</div>
+                  <div id="spinner" class="spinner" aria-hidden="true">
+                    <div class="spin"></div>
+                    <div class="spin-label">Predicting…</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <div class="footer-inner">
+          <div class="footer-left">
+            Built with Flask + TFLite. Designed for a clean UI/UX.
+          </div>
+          <div class="footer-right">
+            <a class="link" href="/health" target="_blank" rel="noreferrer">Health</a>
+          </div>
+        </div>
+      </footer>
+    </main>
+
+    <script>
+      window.__APP__ = {
+        predictUrl: "{{ url_for('predict') }}",
+        modelOk: {{ 'true' if model_ok else 'false' }},
+      };
+    </script>
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+  </body>
+</html>
+
