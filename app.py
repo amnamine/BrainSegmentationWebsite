@@ -1,6 +1,7 @@
 import base64
 import io
 import os
+import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -101,12 +102,21 @@ def health():
 
 @app.get("/")
 def index():
+    # Cache-bust static assets so browser doesn't keep old JS/CSS
+    try:
+        css_m = os.path.getmtime(os.path.join(app.static_folder or "static", "styles.css"))
+        js_m = os.path.getmtime(os.path.join(app.static_folder or "static", "app.js"))
+        asset_v = int(max(css_m, js_m))
+    except Exception:
+        asset_v = int(time.time())
+
     return render_template(
         "index.html",
         model_path=MODEL_PATH,
         img_size=IMG_SIZE,
         model_ok=MODEL is not None,
         model_error=MODEL_ERROR,
+        asset_v=asset_v,
     )
 
 

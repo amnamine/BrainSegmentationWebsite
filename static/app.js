@@ -1,5 +1,23 @@
 const $ = (sel) => document.querySelector(sel);
 
+function getConfig() {
+  const defaults = { predictUrl: "/predict", modelOk: false };
+
+  // If user opened templates/index.html directly, Jinja isn't rendered.
+  if (window.location.protocol === "file:") return { ...defaults, openedAsFile: true };
+
+  try {
+    const el = document.getElementById("app-config");
+    if (!el) return defaults;
+    const parsed = JSON.parse(el.textContent || "{}");
+    return { ...defaults, ...parsed, openedAsFile: false };
+  } catch {
+    return defaults;
+  }
+}
+
+const CONFIG = getConfig();
+
 const state = {
   file: null,
   resultMode: "overlay", // overlay | mask
@@ -90,7 +108,9 @@ function setFile(file) {
   hideImg($("#imgResult"));
   show($("#resultPlaceholder"));
 
-  setDisabled($("#btnPredict"), !window.__APP__?.modelOk);
+  // Simplest logic: if an image is loaded, allow Predict.
+  // If the model/server has an issue, the /predict response will show the error.
+  setDisabled($("#btnPredict"), false);
   setDisabled($("#btnReset"), false);
 }
 
@@ -106,7 +126,7 @@ async function runPredict() {
     const form = new FormData();
     form.append("image", state.file);
 
-    const res = await fetch(window.__APP__.predictUrl, { method: "POST", body: form });
+    const res = await fetch(CONFIG.predictUrl, { method: "POST", body: form });
     const json = await res.json();
     if (!json.ok) throw new Error(json.error || "Prediction failed");
 
@@ -126,7 +146,7 @@ async function runPredict() {
   } finally {
     setDisabled($("#btnLoad"), false);
     setDisabled($("#btnReset"), !state.file);
-    setDisabled($("#btnPredict"), !state.file || !window.__APP__?.modelOk);
+    setDisabled($("#btnPredict"), !state.file);
   }
 }
 
@@ -135,7 +155,12 @@ function setupDropzone() {
   const input = $("#fileInput");
   if (!dz || !input) return;
 
-  const accept = (file) => file && /image\/(png|jpeg)/.test(file.type);
+  const accept = (file) => {
+    if (!file) return false;
+    // Some browsers report JPG as image/jpg or even empty; accept by extension too.
+    if (/image\/(png|jpeg|jpg)/.test(file.type)) return true;
+    return /\.(png|jpe?g)$/i.test(file.name || "");
+  };
 
   dz.addEventListener("click", () => input.click());
   dz.addEventListener("keydown", (e) => {
@@ -190,13 +215,35 @@ function setupButtons() {
 }
 
 function boot() {
+  if (CONFIG.openedAsFile) {
+    document.body.innerHTML = `
+      <div style="min-height:100vh;display:grid;place-items:center;padding:24px;background:linear-gradient(180deg,#0b1020,#0f1730);color:#eaf0ff;font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;">
+        <div style="max-width:720px;width:100%;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);border-radius:18px;padding:18px;box-shadow:0 16px 50px rgba(0,0,0,.45);">
+          <div style="font-weight:800;font-size:20px;letter-spacing:-.02em;">Open this website through Flask</div>
+          <div style="margin-top:10px;color:rgba(234,240,255,.78);line-height:1.5;">
+            You opened <code style="background:rgba(255,255,255,.08);padding:2px 6px;border-radius:8px;">templates/index.html</code> directly, so Jinja variables like <code style="background:rgba(255,255,255,.08);padding:2px 6px;border-radius:8px;">{{ img_size }}</code> cannot render and the UI breaks.
+          </div>
+          <div style="margin-top:12px;color:rgba(234,240,255,.78);">
+            Start the server:
+            <pre style="margin:10px 0 0;background:rgba(0,0,0,.25);padding:12px;border-radius:14px;overflow:auto;border:1px solid rgba(255,255,255,.10);">python app.py</pre>
+            Then open:
+            <div style="margin-top:10px;">
+              <a href="http://127.0.0.1:5000" style="display:inline-block;padding:10px 12px;border-radius:14px;text-decoration:none;color:#eaf0ff;border:1px solid rgba(96,165,250,.38);background:rgba(96,165,250,.16);font-weight:700;">http://127.0.0.1:5000</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
   setupDropzone();
   setupTabs();
   setupButtons();
   resetAll();
 
-  if (!window.__APP__?.modelOk) {
-    setText($("#predMeta"), "Model not loaded");
+  if (!CONFIG.modelOk) {
+    setText($("#predMeta"), "Model not loaded (check /health)");
   }
 }
 

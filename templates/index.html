@@ -10,7 +10,8 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+    <!-- Served by Flask: url_for() resolves. -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}?v={{ asset_v }}" />
   </head>
   <body>
     <div class="bg">
@@ -147,13 +148,11 @@
       </footer>
     </main>
 
-    <script>
-      window.__APP__ = {
-        predictUrl: "{{ url_for('predict') }}",
-        modelOk: {{ 'true' if model_ok else 'false' }},
-      };
+    <!-- Safe config: if opened as file://, this won't execute. -->
+    <script id="app-config" type="application/json">
+      {{ {"predictUrl": url_for("predict"), "modelOk": model_ok}|tojson }}
     </script>
-    <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script src="{{ url_for('static', filename='app.js') }}?v={{ asset_v }}"></script>
   </body>
 </html>
 
